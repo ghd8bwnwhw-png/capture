@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Capture">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Capture</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e3e1dc;
+    --accent: #0f766e; --accent-ink: #ffffff; --accent-soft: #e2f1ef; --danger: #b42318; --chip: #efede8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e; --panel: #2c2c2e; --ink: #f2f2f7; --muted: #a1a1a6; --line: #3a3a3c;
+      --accent: #2dd4bf; --accent-ink: #062a27; --accent-soft: #123b37; --danger: #ff6b5e; --chip: #3a3a3c;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%; }
+  body { display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  button:active { transform: scale(0.97); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--danger); }
+  button.ghost { background: transparent; }
+
+  .top { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 5; }
+  .tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { border: none; background: transparent; color: var(--muted); padding: 8px 12px; }
+  .tab.active { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+  .count { display: inline-block; min-width: 1.4em; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 600; text-align: center; }
+  .count:empty { display: none; }
+
+  main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .view { display: none; flex: 1; flex-direction: column; min-height: 0; padding: 14px; gap: 12px; max-width: 900px; width: 100%; margin: 0 auto; }
+  .view.shown { display: flex; }
+
+  #text { flex: 1; min-height: 40vh; width: 100%; resize: none; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 18px; font-size: 19px; line-height: 1.5; outline: none; }
+  #text:focus { border-color: var(--accent); }
+
+  .tagrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .label { color: var(--muted); font-size: 14px; margin-right: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--chip); border: none; border-radius: 999px; padding: 3px 10px; font-size: 14px; }
+  .chip.active { background: var(--accent); color: var(--accent-ink); }
+  .chip .x { border: none; background: none; padding: 0 0 0 4px; font-size: 15px; color: var(--muted); }
+  #tag-input { border: 1px dashed var(--line); background: transparent; border-radius: 999px; padding: 3px 10px; font-size: 14px; width: 110px; outline: none; }
+
+  .actionbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+  .actions, .utility { display: flex; flex-wrap: wrap; gap: 8px; }
+  .actions button { background: var(--accent-soft); border-color: transparent; font-weight: 600; }
+  #btn-mic.on { background: var(--danger); color: #fff; border-color: var(--danger); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: 0.6; } }
+  .meta { color: var(--muted); font-size: 13px; margin: 0; }
+  .meta button { font-size: 13px; padding: 2px 8px; margin-left: 6px; }
+
+  #search { width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 10px 14px; outline: none; }
+  .listtools { display: flex; gap: 8px; }
+  .listtools:empty { display: none; }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .item { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+  .item .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .snippet { color: var(--muted); font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .item .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+  .item .foot button { font-size: 13px; padding: 2px 10px; margin-left: auto; }
+  .badge { background: var(--accent-soft); border-radius: 6px; padding: 1px 6px; color: var(--ink); }
+  .emptymsg { color: var(--muted); text-align: center; margin-top: 10vh; }
+
+  #view-settings { overflow-y: auto; }
+  #view-settings h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 0; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0; }
+  .arow { display: grid; grid-template-columns: 1fr 1.4fr auto auto auto; gap: 6px; align-items: center; }
+  .arow input, .field input, .field select { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 8px 10px; width: 100%; min-width: 0; }
+  .arow button { padding: 8px 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .filebtn { display: inline-block; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 12px; display: flex; gap: 12px; align-items: center; box-shadow: 0 6px 24px rgba(0,0,0,.25); z-index: 20; max-width: 92vw; }
+  .toast[hidden] { display: none; }
+  .toast button { background: transparent; color: var(--accent); border: none; font-weight: 700; padding: 4px 6px; }
+  @media (prefers-color-scheme: dark) { .toast button { color: #0f766e; } }
+  @media (max-width: 500px) {
+    .top { padding: 8px 8px; gap: 4px; }
+    .tab { padding: 6px 7px; font-size: 15px; }
+    #btn-new { padding: 7px 10px; }
+    .arow { grid-template-columns: 1fr 1fr auto auto auto; gap: 4px; }
+    .arow button { padding: 6px 7px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-view="editor">✎ Write</button>
+    <button class="tab" data-view="inbox">Inbox<span id="count-inbox" class="count"></span></button>
+    <button class="tab" data-view="archive">Archive</button>
+    <button class="tab" data-view="trash">Trash</button>
+    <button class="tab" data-view="settings" aria-label="Settings">⚙︎</button>
+  </nav>
+  <button id="btn-new" class="primary">＋ New</button>
+</header>
+
+<main>
+  <section id="view-editor" class="view">
+    <textarea id="text" placeholder="Start typing…" autocapitalize="sentences" spellcheck="true"></textarea>
+    <div class="tagrow">
+      <span class="label">Tags</span>
+      <div id="tag-chips" class="chips"></div>
+      <input id="tag-input" placeholder="+ tag" autocapitalize="none" autocorrect="off" enterkeyhint="done" aria-label="Add tag">
+      <button id="btn-review" class="chip">+ review</button>
+    </div>
+    <div class="actionbar">
+      <div id="actions" class="actions"></div>
+      <div class="utility">
+        <button id="btn-mic" aria-label="Dictate">🎙 Dictate</button>
+        <button id="btn-archive">Archive</button>
+        <button id="btn-trash" class="danger">Trash</button>
+      </div>
+    </div>
+    <p id="editor-meta" class="meta"></p>
+  </section>
+
+  <section id="view-list" class="view">
+    <input id="search" type="search" placeholder="Search text and #tags…" autocapitalize="none">
+    <div id="tag-filter" class="chips"></div>
+    <div id="list-tools" class="listtools"></div>
+    <ul id="list" class="list"></ul>
+    <p id="empty" class="emptymsg" hidden></p>
+  </section>
+
+  <section id="view-settings" class="view">
+    <h2>Actions</h2>
+    <p class="hint">Each button runs the Shortcut with exactly this name and passes it the draft text. The draft then moves to the Archive (with Undo).</p>
+    <div id="action-editor" style="display:flex;flex-direction:column;gap:6px"></div>
+    <div class="btnrow"><button id="btn-add-action">+ Add action</button></div>
+
+    <h2>Archive</h2>
+    <label class="row"><input type="checkbox" id="set-archive-notes"> Also send archived drafts to Apple Notes (synced backup)</label>
+    <label class="field">Shortcut name<input id="set-archive-shortcut" autocapitalize="words"></label>
+
+    <h2>Dictation</h2>
+    <label class="field">Language
+      <select id="set-lang">
+        <option value="en-GB">English</option>
+        <option value="it-IT">Italiano</option>
+        <option value="de-CH">Deutsch (Schweiz)</option>
+        <option value="de-DE">Deutsch (Deutschland)</option>
+      </select>
+    </label>
+
+    <h2>Backup</h2>
+    <p class="hint">Drafts you haven't sent or archived live only on this device. Export a backup now and then (save it to iCloud Drive › Claudebox).</p>
+    <div class="btnrow">
+      <button id="btn-export">Export backup</button>
+      <label class="filebtn">Import backup<input type="file" id="file-import" accept="application/json,.json" hidden></label>
+    </div>
+    <p id="storage-info" class="meta"></p>
+    <p class="meta">Capture v1.0</p>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- storage ----------
+  const STORE_KEY = 'capture.v1';
+  const DEFAULTS = {
+    actions: [
+      { label: '→ Task', shortcut: 'Claudebox Task' },
+      { label: '→ Expense', shortcut: 'Claudebox Expense' },
+      { label: '→ Meeting note', shortcut: 'Claudebox Meeting' },
+      { label: '→ Project', shortcut: 'Claudebox Project' }
+    ],
+    archiveToNotes: true,
+    archiveShortcut: 'Claudebox Archive',
+    lang: 'en-GB'
+  };
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const s = JSON.parse(raw);
+        return {
+          drafts: Array.isArray(s.drafts) ? s.drafts : [],
+          settings: Object.assign(clone(DEFAULTS), s.settings || {})
+        };
+      }
+    } catch (e) { console.warn('load failed', e); }
+    return { drafts: [], settings: clone(DEFAULTS) };
+  }
+
+  let state = load();
+
+  function save() {
+    prune();
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+    catch (e) { toast('Could not save on this device. Export a backup now.'); }
+    updateCounts();
+  }
+  let saveTimer = null;
+  function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
+
+  // remove empty drafts, except the one being edited
+  function prune() {
+    state.drafts = state.drafts.filter(d => d.id === currentId || d.text.trim() || d.tags.length);
+  }
+
+  // ---------- helpers ----------
+  const $ = id => document.getElementById(id);
+  const now = () => new Date().toISOString();
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = iso => { try { return new Date(iso).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso; } };
+  const normTag = t => t.trim().replace(/^#+/, '').toLowerCase().replace(/\s+/g, '-').replace(/,/g, '');
+  const firstLine = t => (t.split('\n').find(l => l.trim()) || '').trim();
+
+  // ---------- state ----------
+  let currentId = null;
+  let listView = 'inbox';
+  let tagFilter = null;
+  let viewName = 'editor';
+
+  const getDraft = id => state.drafts.find(d => d.id === id);
+  const current = () => (currentId ? getDraft(currentId) : null);
+
+  function ensureCurrent() {
+    let d = current();
+    if (!d) {
+      d = { id: uid(), text: '', tags: [], status: 'inbox', created: now(), modified: now() };
+      state.drafts.unshift(d);
+      currentId = d.id;
+    }
+    return d;
+  }
+  function touch(d) { d.modified = now(); scheduleSave(); }
+
+  // ---------- views ----------
+  function show(name) {
+    viewName = name;
+    if (['inbox', 'archive', 'trash'].includes(name)) { listView = name; tagFilter = null; }
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === name));
+    $('view-editor').classList.toggle('shown', name === 'editor');
+    $('view-list').classList.toggle('shown', ['inbox', 'archive', 'trash'].includes(name));
+    $('view-settings').classList.toggle('shown', name === 'settings');
+    if (name === 'editor') renderEditor();
+    else if (name === 'settings') renderSettings();
+    else renderList();
+  }
+
+  function updateCounts() {
+    const n = state.drafts.filter(d => d.status === 'inbox' && (d.text.trim() || d.tags.length)).length;
+    $('count-inbox').textContent = n ? String(n) : '';
+  }
+
+  // ---------- editor ----------
+  function newDraft(focus = true) {
+    currentId = null;
+    $('text').value = '';
+    save();
+    show('editor');
+    if (focus) setTimeout(() => $('text').focus(), 60);
+  }
+
+  function openDraft(id) {
+    const d = getDraft(id);
+    if (!d) return;
+    currentId = id;
+    $('text').value = d.text;
+    show('editor');
+  }
+
+  function renderEditor() {
+    renderActions();
+    renderEditorTags();
+    renderEditorMeta();
+  }
+
+  function renderActions() {
+    const box = $('actions');
+    box.innerHTML = '';
+    state.settings.actions.forEach((a, i) => {
+      if (!a.label || !a.shortcut) return;
+      const b = document.createElement('button');
+      b.textContent = a.label;
+      b.addEventListener('click', () => runAction(i));
+      box.appendChild(b);
+    });
+  }
+
+  function renderEditorTags() {
+    const d = current();
+    const box = $('tag-chips');
+    box.innerHTML = '';
+    (d ? d.tags : []).forEach(t => {
+      const c = document.createElement('span');
+      c.className = 'chip';
+      c.innerHTML = '#' + esc(t) + ' <button class="x" aria-label="Remove tag">×</button>';
+      c.querySelector('.x').addEventListener('click', () => removeTag(t));
+      box.appendChild(c);
+    });
+    $('btn-review').hidden = !!(d && d.tags.includes('review'));
+  }
+
+  function renderEditorMeta() {
+    const d = current();
+    const el = $('editor-meta');
+    if (!d || (!d.text.trim() && !d.tags.length)) { el.textContent = 'New draft'; return; }
+    let txt = 'Created ' + fmt(d.created);
+    if (d.status === 'archive') txt = 'Archived' + (d.sentTo ? ' · sent to ' + d.sentTo : '') + ' · ' + fmt(d.archivedAt || d.modified);
+    if (d.status === 'trash') txt = 'In Trash · ' + fmt(d.trashedAt || d.modified);
+    el.innerHTML = esc(txt) + (d.status !== 'inbox' ? '<button id="btn-to-inbox">Move to Inbox</button>' : '');
+    const b = $('btn-to-inbox');
+    if (b) b.addEventListener('click', () => { moveToInbox(d); renderEditorMeta(); toast('Moved to Inbox'); });
+  }
+
+  function onTextInput() {
+    const d = ensureCurrent();
+    d.text = $('text').value;
+    touch(d);
+    renderEditorMeta();
+  }
+
+  function addTag(raw) {
+    const t = normTag(raw || '');
+    if (!t) return;
+    const d = ensureCurrent();
+    if (!d.tags.includes(t)) d.tags.push(t);
+    touch(d);
+    renderEditorTags();
+    renderEditorMeta();
+  }
+  function removeTag(t) {
+    const d = current();
+    if (!d) return;
+    d.tags = d.tags.filter(x => x !== t);
+    touch(d);
+    renderEditorTags();
+  }
+
+  function moveToInbox(d) {
+    d.status = 'inbox';
+    delete d.sentTo; delete d.sentAt; delete d.archivedAt; delete d.trashedAt;
+    touch(d);
+  }
+
+  // ---------- Shortcuts bridge ----------
+  function openShortcut(name, text) {
+    const url = 'shortcuts://run-shortcut?name=' + encodeURIComponent(name) +
+      '&input=text&text=' + encodeURIComponent(text);
+    if (url.length > 60000) toast('Very long draft: the Shortcut may not receive all of it.');
+    // let the UI update before leaving for the Shortcuts app
+    setTimeout(() => { window.location.href = url; }, 150);
+  }
+
+  function runAction(i) {
+    const a = state.settings.actions[i];
+    const d = current();
+    if (!d || !d.text.trim()) { toast('Nothing to send yet'); return; }
+    const id = d.id;
+    const before = { status: d.status, sentTo: d.sentTo, sentAt: d.sentAt, archivedAt: d.archivedAt };
+    d.status = 'archive'; d.sentTo = a.label; d.sentAt = now(); d.archivedAt = d.sentAt;
+    d.modified = now();
+    const text = d.text.trim();
+    newDraft(false);
+    toast('Sent to ' + a.label, () => restore(id, before));
+    openShortcut(a.shortcut, text);
+  }
+
+  function archiveCurrent() {
+    const d = current();
+    if (!d || (!d.text.trim() && !d.tags.length)) { newDraft(); return; }
+    const id = d.id;
+    const before = { status: d.status, sentTo: d.sentTo, sentAt: d.sentAt, archivedAt: d.archivedAt };
+    d.status = 'archive'; d.archivedAt = now(); d.modified = now();
+    const payload = d.text.trim() + (d.tags.length ? '\n\nTags: ' + d.tags.map(t => '#' + t).join(' ') : '');
+    newDraft(false);
+    toast('Archived', () => restore(id, before));
+    if (state.settings.archiveToNotes && state.settings.archiveShortcut && payload.trim()) {
+      openShortcut(state.settings.archiveShortcut, payload);
+    }
+  }
+
+  function trashCurrent() {
+    const d = current();
+    if (!d || (!d.text.trim() && !d.tags.length)) { newDraft(); return; }
+    const id = d.id;
+    const before = { status: d.status, sentTo: d.sentTo, sentAt: d.sentAt, archivedAt: d.archivedAt };
+    d.status = 'trash'; d.trashedAt = now(); d.modified = now();
+    newDraft(false);
+    toast('Moved to Trash', () => restore(id, before));
+  }
+
+  function restore(id, before) {
+    const d = getDraft(id);
+    if (!d) return;
+    ['sentTo', 'sentAt', 'archivedAt', 'trashedAt'].forEach(k => delete d[k]);
+    Object.keys(before).forEach(k => { if (before[k] !== undefined) d[k] = before[k]; });
+    d.modified = now();
+    save();
+    openDraft(id);
+  }
+
+  // ---------- list ----------
+  function renderList() {
+    const words = $('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const inView = state.drafts.filter(d => d.status === listView && (d.text.trim() || d.tags.length));
+
+    // tag filter chips
+    const tags = [...new Set(inView.flatMap(d => d.tags))].sort();
+    if (tagFilter && !tags.includes(tagFilter)) tagFilter = null;
+    const tf = $('tag-filter');
+    tf.innerHTML = '';
+    tags.forEach(t => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (t === tagFilter ? ' active' : '');
+      b.textContent = '#' + t;
+      b.addEventListener('click', () => { tagFilter = tagFilter === t ? null : t; renderList(); });
+      tf.appendChild(b);
+    });
+
+    let items = inView;
+    if (tagFilter) items = items.filter(d => d.tags.includes(tagFilter));
+    if (words.length) items = items.filter(d => {
+      const hay = (d.text + ' ' + d.tags.map(t => '#' + t).join(' ')).toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+    items = items.slice().sort((a, b) => (b.modified || '').localeCompare(a.modified || ''));
+
+    // tools
+    const tools = $('list-tools');
+    tools.innerHTML = '';
+    if (listView === 'trash' && inView.length) {
+      const b = document.createElement('button');
+      b.className = 'danger';
+      b.textContent = 'Empty Trash';
+      let armed = false;
+      b.addEventListener('click', () => {
+        if (!armed) { armed = true; b.textContent = 'Tap again to delete ' + inView.length + ' permanently'; setTimeout(() => { armed = false; b.textContent = 'Empty Trash'; }, 4000); return; }
+        state.drafts = state.drafts.filter(d => d.status !== 'trash');
+        if (current() == null) currentId = null;
+        save(); renderList(); toast('Trash emptied');
+      });
+      tools.appendChild(b);
+    }
+
+    const ul = $('list');
+    ul.innerHTML = '';
+    items.forEach(d => {
+      const li = document.createElement('li');
+      li.className = 'item';
+      const title = firstLine(d.text) || '(tags only)';
+      const rest = d.text.trim().split('\n').slice(1).join(' ').trim();
+      let foot = '<span>' + esc(fmt(d.modified)) + '</span>';
+      if (d.sentTo) foot += '<span class="badge">' + esc(d.sentTo) + '</span>';
+      foot += d.tags.map(t => '<span class="chip">#' + esc(t) + '</span>').join('');
+      if (listView !== 'inbox') foot += '<button data-restore="' + esc(d.id) + '">' + (listView === 'trash' ? 'Restore' : 'Back to Inbox') + '</button>';
+      li.innerHTML = '<div class="title">' + esc(title) + '</div>' +
+        (rest ? '<div class="snippet">' + esc(rest.slice(0, 240)) + '</div>' : '') +
+        '<div class="foot">' + foot + '</div>';
+      li.addEventListener('click', e => {
+        const r = e.target.closest('[data-restore]');
+        if (r) { e.stopPropagation(); const x = getDraft(r.dataset.restore); if (x) { moveToInbox(x); save(); renderList(); toast('Moved to Inbox'); } return; }
+        openDraft(d.id);
+      });
+      ul.appendChild(li);
+    });
+
+    const empty = $('empty');
+    empty.hidden = items.length > 0;
+    empty.textContent = words.length || tagFilter ? 'No matches.' :
+      listView === 'inbox' ? 'Inbox zero. Nicely done.' :
+      listView === 'archive' ? 'Nothing archived yet.' : 'Trash is empty.';
+  }
+
+  // ---------- settings ----------
+  function renderSettings() {
+    const box = $('action-editor');
+    box.innerHTML = '';
+    state.settings.actions.forEach((a, i) => {
+      const row = document.createElement('div');
+      row.className = 'arow';
+      row.innerHTML =
+        '<input data-k="label" placeholder="Button label" value="' + esc(a.label) + '">' +
+        '<input data-k="shortcut" placeholder="Shortcut name" autocapitalize="words" value="' + esc(a.shortcut) + '">' +
+        '<button data-m="-1" aria-label="Move up">↑</button>' +
+        '<button data-m="1" aria-label="Move down">↓</button>' +
+        '<button data-del class="danger" aria-label="Remove">✕</button>';
+      row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+        a[inp.dataset.k] = inp.value; save();
+      }));
+      row.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
+        const j = i + Number(b.dataset.m);
+        if (j < 0 || j >= state.settings.actions.length) return;
+        const arr = state.settings.actions; [arr[i], arr[j]] = [arr[j], arr[i]];
+        save(); renderSettings();
+      }));
+      row.querySelector('[data-del]').addEventListener('click', () => {
+        state.settings.actions.splice(i, 1); save(); renderSettings();
+      });
+      box.appendChild(row);
+    });
+    $('set-archive-notes').checked = !!state.settings.archiveToNotes;
+    $('set-archive-shortcut').value = state.settings.archiveShortcut || '';
+    $('set-lang').value = state.settings.lang;
+    const n = state.drafts.length;
+    $('storage-info').textContent = n + ' draft' + (n === 1 ? '' : 's') + ' stored on this device.';
+  }
+
+  // ---------- backup ----------
+  async function exportBackup() {
+    const name = 'capture-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    try {
+      const file = new File([blob], name, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  function importBackup(file) {
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const data = JSON.parse(r.result);
+        if (!data || !Array.isArray(data.drafts)) throw new Error('not a Capture backup');
+        let added = 0, updated = 0;
+        data.drafts.forEach(x => {
+          if (!x || !x.id || typeof x.text !== 'string') return;
+          x.tags = Array.isArray(x.tags) ? x.tags : [];
+          const mine = getDraft(x.id);
+          if (!mine) { state.drafts.push(x); added++; }
+          else if ((x.modified || '') > (mine.modified || '')) { Object.assign(mine, x); updated++; }
+        });
+        save(); renderSettings();
+        toast('Imported: ' + added + ' new, ' + updated + ' updated');
+      } catch (e) { toast('Import failed: ' + e.message); }
+    };
+    r.readAsText(file);
+  }
+
+  // ---------- dictation ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, listening = false;
+  function toggleMic() {
+    if (!SR) { toast('Dictation isn’t available here: use the 🎤 key on the keyboard.'); $('text').focus(); return; }
+    if (listening && rec) { rec.stop(); return; }
+    try {
+      rec = new SR();
+      rec.lang = state.settings.lang;
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.onresult = e => {
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) insertText(e.results[i][0].transcript.trim());
+        }
+      };
+      rec.onend = () => { listening = false; $('btn-mic').classList.remove('on'); $('btn-mic').textContent = '🎙 Dictate'; };
+      rec.onerror = e => { if (e.error !== 'aborted' && e.error !== 'no-speech') toast('Dictation stopped (' + e.error + '). Try the 🎤 key on the keyboard.'); };
+      rec.start();
+      listening = true;
+      $('btn-mic').classList.add('on');
+      $('btn-mic').textContent = '■ Stop';
+    } catch (e) { toast('Could not start dictation. Use the 🎤 key on the keyboard.'); }
+  }
+  function insertText(t) {
+    if (!t) return;
+    const ta = $('text');
+    const s = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
+    const e = ta.selectionEnd != null ? ta.selectionEnd : s;
+    const before = ta.value.slice(0, s);
+    const sep = before && !/\s$/.test(before) ? ' ' : '';
+    ta.value = before + sep + t + ta.value.slice(e);
+    const pos = (before + sep + t).length;
+    try { ta.setSelectionRange(pos, pos); } catch (err) {}
+    onTextInput();
+  }
+
+  // ---------- toast ----------
+  let toastTimer = null;
+  function toast(msg, undoFn) {
+    const el = $('toast');
+    el.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    el.appendChild(span);
+    if (undoFn) {
+      const b = document.createElement('button');
+      b.textContent = 'Undo';
+      b.addEventListener('click', () => { el.hidden = true; undoFn(); });
+      el.appendChild(b);
+    }
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, undoFn ? 12000 : 3500);
+  }
+
+  // ---------- wiring ----------
+  $('tabs').addEventListener('click', e => {
+    const t = e.target.closest('.tab');
+    if (t) show(t.dataset.view);
+  });
+  $('btn-new').addEventListener('click', () => newDraft());
+  $('text').addEventListener('input', onTextInput);
+  $('tag-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(e.target.value); e.target.value = ''; }
+  });
+  $('tag-input').addEventListener('blur', e => { if (e.target.value.trim()) { addTag(e.target.value); e.target.value = ''; } });
+  $('btn-review').addEventListener('click', () => addTag('review'));
+  $('btn-archive').addEventListener('click', archiveCurrent);
+  $('btn-trash').addEventListener('click', trashCurrent);
+  $('btn-mic').addEventListener('click', toggleMic);
+  $('search').addEventListener('input', renderList);
+  $('btn-add-action').addEventListener('click', () => {
+    state.settings.actions.push({ label: '→ New', shortcut: '' }); save(); renderSettings();
+  });
+  $('set-archive-notes').addEventListener('change', e => { state.settings.archiveToNotes = e.target.checked; save(); });
+  $('set-archive-shortcut').addEventListener('input', e => { state.settings.archiveShortcut = e.target.value; save(); });
+  $('set-lang').addEventListener('change', e => { state.settings.lang = e.target.value; save(); });
+  $('btn-export').addEventListener('click', exportBackup);
+  $('file-import').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) importBackup(f); e.target.value = ''; });
+
+  // Like Drafts: after a while away, come back to a blank page (the old draft stays in the Inbox)
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); save(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000 && viewName === 'editor') {
+      const d = current();
+      if (d && d.text.trim()) newDraft();
+    }
+  });
+  window.addEventListener('pagehide', save);
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+  if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
+
+  updateCounts();
+  newDraft();
+})();
+</script>
+</body>
+</html>
