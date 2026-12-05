@@ -1,5 +1,5 @@
 // Capture service worker: network first, cached copy when offline.
-const CACHE = 'capture-v1';
+const CACHE = 'capture-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

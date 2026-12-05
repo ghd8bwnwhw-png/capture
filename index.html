@@ -169,7 +169,7 @@
       <label class="filebtn">Import backup<input type="file" id="file-import" accept="application/json,.json" hidden></label>
     </div>
     <p id="storage-info" class="meta"></p>
-    <p class="meta">Capture v1.0</p>
+    <p class="meta">Capture v1.1</p>
   </section>
 </main>
 
@@ -391,7 +391,7 @@
     const id = d.id;
     const before = { status: d.status, sentTo: d.sentTo, sentAt: d.sentAt, archivedAt: d.archivedAt };
     d.status = 'archive'; d.archivedAt = now(); d.modified = now();
-    const payload = d.text.trim() + (d.tags.length ? '\n\nTags: ' + d.tags.map(t => '#' + t).join(' ') : '');
+    const payload = d.text.trim() + (d.tags.length ? '\nTags: ' + d.tags.map(t => '#' + t).join(' ') : '');
     newDraft(false);
     toast('Archived', () => restore(id, before));
     if (state.settings.archiveToNotes && state.settings.archiveShortcut && payload.trim()) {
